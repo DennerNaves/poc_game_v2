@@ -1,0 +1,354 @@
+@font-face {
+  font-family: 'Bebas Neue';
+  src: url('/bebas-neue-v9-latin-regular.woff') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: 'Nougat';
+  src: url('/Nougat ExtraBlack.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: 'Lilita One';
+  font-style: normal;
+  font-weight: 400;
+  src: url('/Nougat ExtraBlack.ttf') format('truetype');
+}
+
+html,
+body,
+#root
+{
+  position: fixed;
+  overflow-y: auto;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: #FFF3F3;
+}
+
+canvas
+{
+  filter:
+    brightness(var(--game-brightness, 1))
+    contrast(var(--game-contrast, 1))
+    saturate(var(--game-saturation, 1))
+    hue-rotate(var(--game-hue, 0deg));
+  transition: filter 0.2s ease;
+}
+
+:root.game-high-contrast canvas
+{
+  outline: 2px solid rgba(255, 240, 79, 0.28);
+}
+
+.session-screen
+{
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  background:
+    linear-gradient(180deg, #a8ddf4 0%, #a8ddf4 30%, #8f124e 30%, #8f124e 62%, #98df60 62%, #7bc34d 100%);
+}
+
+.session-screen__card
+{
+  max-width: 38rem;
+  padding: 2rem;
+  border: 4px solid #000;
+  border-radius: 2rem;
+  background: linear-gradient(180deg, rgba(224, 122, 255, 0.94) 0%, rgba(165, 26, 221, 0.96) 55%, rgba(101, 0, 156, 0.98) 100%);
+  box-shadow: 0 14px 0 #000;
+  color: #fff;
+  text-align: center;
+}
+
+.session-screen__card h1
+{
+  margin: 0;
+  font-family: 'Lilita One', sans-serif;
+  font-size: clamp(2.4rem, 6vw, 4.4rem);
+  line-height: 0.92;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  text-shadow:
+    -2px -2px 0 #000,
+     2px -2px 0 #000,
+    -2px  2px 0 #000,
+     2px  2px 0 #000,
+     0    4px 0 #000;
+}
+
+.session-screen__card p
+{
+  margin: 1rem auto 0;
+  max-width: 30rem;
+  font-family: 'Lilita One', sans-serif;
+  font-size: clamp(1rem, 2.3vw, 1.28rem);
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.96);
+}
+
+/**
+ * Interface
+ */
+.interface
+{
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  font-family: 'Lilita One', sans-serif;
+}
+
+/**
+ * Time
+ */
+.time {
+  position: absolute;
+  top: 30px;
+  right: 25px;
+  color: #ffffff;
+  font-size: 6vh;
+  background: #353C52;
+  padding: 5px 70px; 
+  text-align: right;
+  text-shadow:
+    -2px -2px 0 #000,
+     2px -2px 0 #000,
+    -2px  2px 0 #000,
+     2px  2px 0 #000,
+     0   -2px 0 #000,
+     0    2px 0 #000,
+    -2px  0   0 #000,
+     2px  0   0 #000,
+     0    8px 0 #000;
+  border-radius: 10px; 
+  filter: drop-shadow(0px 2.5px 0px rgba(0, 0, 0, 0.50));
+  border: 3px solid black;
+}
+
+.logo {
+  position: absolute;
+  top: 30px;
+  left: 40px;
+  color: #ffffff;
+  font-size: 6vh;
+  padding: 0px 0px; 
+
+}
+
+
+/**
+ * Restart
+ */
+.restart {
+  display: flex;
+  justify-content: center;
+  position: absolute;
+  top: 125px;
+  right: 25px;
+  width: auto;
+  color: #ffffff;
+  font-size: 4vh;
+  background: #FF5E5E;
+  padding: 10px 40px; 
+  pointer-events: auto;
+  cursor: pointer;
+  border-radius: 10px;
+
+  text-shadow:
+    -2px -2px 0 #000,
+     2px -2px 0 #000,
+    -2px  2px 0 #000,
+     2px  2px 0 #000,
+     0 -2px 0 #000,
+     0  2px 0 #000,
+    -2px  0 0 #000,
+     2px  0 0 #000,
+     0  5px 0 #000;
+
+
+  filter: drop-shadow(0px 2.5px 0px rgba(0, 0, 0, 0.50));
+  border: 3px solid black;
+}
+
+.restart:hover{
+  background:#FF3A3A;
+}
+
+
+/**
+ * Controls
+ */
+.controls
+{
+  position: absolute;
+  right: 25px;   
+  bottom: 25px;
+  width: 100%;
+  display: flex;
+  justify-content: right;
+}
+
+.controls .raw
+{
+  display: flex;
+  justify-content: center;
+}
+
+.controls .key
+{
+  width: 60px;
+  height: 60px;
+  margin: 4px;
+  opacity: 0.6;
+  border: 2px solid #000;
+  background: #343B50;
+  filter: drop-shadow(0px 2.5px 0px rgba(0, 0, 0, 0.9));
+  border-radius: 8px;
+  
+  
+}
+
+.controls .key.large
+{
+  width: 200px;
+}
+
+.controls .key.active
+{
+  opacity: 0.7;
+  background: #00112D;
+}
+
+.score-entry{
+  pointer-events: auto;
+  position: fixed;
+}
+
+.scoreboard {
+  pointer-events: auto;
+  padding: 40px;
+  font-family: 'Lilita One', sans-serif;
+}
+
+
+.scoreboard-columns {
+  display: flex;
+  gap: 40px; 
+  flex-wrap: wrap; 
+}
+
+
+.scoreboard-section {
+  flex: 1;
+  min-width: 200px; 
+}
+
+.scoreboard h1 {
+  line-height: 1.25; 
+  letter-spacing: 0.12px; 
+  font-size: 4rem;
+  transform: rotate(-2deg); 
+  color: #F01919;
+
+  text-shadow:
+    -2px -2px 0 #000,
+     2px -2px 0 #000,
+    -2px  2px 0 #000,
+     2px  2px 0 #000,
+     0 -2px 0 #000,
+     0  2px 0 #000,
+    -2px  0 0 #000,
+     2px  0 0 #000,
+     0  8px 0 #000;
+}
+.scoreboard ul {
+  list-style: none;
+  padding: 0;
+}
+.scoreboard li {
+  font-size: 2rem;
+  margin-bottom: 0.5rem;
+}
+
+.custom-input {
+  font-family: 'Lilita One', sans-serif;
+  font-size: 3rem;
+  background-color: #23273C;
+  border-radius: 10px;
+  border: 2px solid #000;
+  box-shadow: 0px 3px 0px 0px #000, 0px 5px 0px 0px rgba(0, 0, 0, 0.25);
+  padding: 0.5rem 1rem; 
+}
+
+.custom-input:focus{
+  color: white;
+  background-color: #000000;
+  outline: none;
+  border: 2px solid #000;
+  box-shadow: 0px 3px 0px 0px #000, 0px 5px 0px 0px rgba(0, 0, 0, 0.25);
+}
+
+.custom-input::placeholder
+{
+  color: #D0D0D0;
+}
+
+
+.custom-button {
+  font-family: 'Lilita One', sans-serif;
+  font-size: 2rem;
+  color: white;
+  background-color: #F01919;
+  padding: 1rem 1.5rem;
+  
+  border: 2px solid #000;
+  border-radius: 10px;
+  text-shadow:
+    -2px -2px 0 #000,
+     2px -2px 0 #000,
+    -2px  2px 0 #000,
+     2px  2px 0 #000,
+     0 -2px 0 #000,
+     0  2px 0 #000,
+    -2px  0 0 #000,
+     2px  0 0 #000,
+     0  5px 0 #000;
+
+  box-shadow:
+    0px 3px 0px 0px #000,
+    0px 5px 0px 0px rgba(0, 0, 0, 0.25);
+
+  cursor: pointer;
+  transition: transform 0.1s ease;
+}
+
+.custom-button:hover{
+  background-color: #F55858;
+}
+
+
+@keyframes jump {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+.wave-text span {
+  display: inline-block;
+  animation: jump 0.6s ease-in-out infinite;
+}
