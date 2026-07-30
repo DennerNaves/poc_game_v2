@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import {
   CuboidCollider,
@@ -8,6 +8,7 @@ import {
 import { useFrame } from "@react-three/fiber";
 import { Float, Text } from "@react-three/drei";
 import { Crown } from "../assets/Crown";
+import useGame from "../stores/useGame.jsx";
 
 type Vec3 = [number, number, number];
 
@@ -320,38 +321,55 @@ export function BlockAxe({ position = [0, 0, 0] }: { position?: Vec3 }) {
 function Bounds({ length = 1 }) {
   return (
     <>
+      <mesh
+        geometry={boxGeometry}
+        material={grassMaterial}
+        scale={[4, 0.2, 4 * length]}
+        position={[0, -0.1, -(length * 2) + 2]}
+        receiveShadow
+      />
       <TreeBoundary length={length} />
-      <RigidBody type={"fixed"} restitution={0.2} friction={0}>
-        <mesh
-          geometry={boxGeometry}
-          material={grassMaterial}
-          scale={[4, 0.2, 4 * length]}
-          position={[0, -0.1, -(length * 2) + 2]}
-          receiveShadow
-        />
-        {/* Invisible continuous limits keep the tree-lined track physically reliable. */}
-        <CuboidCollider args={[0.15, 0.75, 2 * length]} position={[2.15, 0.75, -(length * 2) + 2]} />
-        <CuboidCollider args={[0.15, 0.75, 2 * length]} position={[-2.15, 0.75, -(length * 2) + 2]} />
-        <CuboidCollider args={[2, 0.75, 0.15]} position={[0, 0.75, -(length * 4) + 2]} />
-        <CuboidCollider
-          args={[2, 0.1, 2 * length]}
-          position={[0, -0.1, -(length * 2) + 2]}
-          restitution={0.2}
-          friction={1}
-        />
-      </RigidBody>
     </>
+  );
+}
+
+function RunnerTrackPhysics({ length }: { length: number }) {
+  return (
+    <RigidBody type="fixed" restitution={0.2} friction={0}>
+      <CuboidCollider args={[0.15, 0.75, 2 * length]} position={[2.15, 0.75, -(length * 2) + 2]} />
+      <CuboidCollider args={[0.15, 0.75, 2 * length]} position={[-2.15, 0.75, -(length * 2) + 2]} />
+      <CuboidCollider args={[2, 0.1, 2 * length]} position={[0, -0.1, -(length * 2) + 2]} friction={1} />
+    </RigidBody>
   );
 }
 
 export const Level = ({
   count = 5,
 }) => {
+  const world = useRef<THREE.Group>(null);
+  const phase = useGame((state) => state.phase);
+  const end = useGame((state) => state.end);
+  const finishDistance = count * 4 + 2;
+
+  useEffect(() => {
+    if ((phase === "home" || phase === "ready") && world.current) world.current.position.z = 0;
+  }, [phase]);
+
+  useFrame((_, delta) => {
+    if (!world.current || phase !== "playing") return;
+
+    world.current.position.z += 4 * delta;
+    if (world.current.position.z >= finishDistance) end();
+  });
+
   return (
     <>
-      <BlockStart position={[0, 0, 0]} />
-      <BlockEnd position={[0, 0, -(count + 1) * 4]} />
-      <Bounds length={count + 2} />
+      <RunnerTrackPhysics length={count + 2} />
+      <group ref={world}>
+        <BlockStart position={[0, 0, 0]} />
+        <BlockEnd position={[0, 0, -(count + 1) * 4]} />
+        <Bounds length={count + 2} />
+      </group>
     </>
   );
 };

@@ -25,6 +25,8 @@ const SPRITES = {
 const WALK_FRAMES: Record<Facing, number> = { down: 6, up: 6, left: 4, right: 4 };
 // The corridor walls are 1.5 units high. Keep every character frame at half that height.
 const CHARACTER_HEIGHT = 0.75;
+// Runner anchor: closer to the camera so the character stays near the bottom of the screen.
+const RUNNER_PLAYER_Z = 1.15;
 const FRAME_ASPECT: Record<Facing, number> = {
   down: 727 / (7662 / 6),
   up: 384 / (5556 / 6),
@@ -95,12 +97,12 @@ const Player = () => {
   const [sliding, setSliding] = useState(false);
   const slideTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [smoothedCameraPosition, setSmoothedCameraPosition] = useState(() => new THREE.Vector3(0, 1.25, 3.1));
-  const [smoothedCameraTarget, setSmoothedCameraTarget] = useState(() => new THREE.Vector3(0, 0.25, 0));
+  const [smoothedCameraTarget, setSmoothedCameraTarget] = useState(() => new THREE.Vector3(0, 0.95, -1.55));
 
   const start = useGame((state) => state.start);
   const end = useGame((state) => state.end);
   const restart = useGame((state) => state.restart);
-  const blocksCount = useGame((state) => state.blocksCount);
+  const phase = useGame((state) => state.phase);
 
   const jump = () => {
     if (!body.current || sliding) return;
@@ -119,12 +121,12 @@ const Player = () => {
 
   const reset = () => {
     if (!body.current) return;
-    body.current.setTranslation({ x: 0, y: 0.05, z: 0 }, true);
+    body.current.setTranslation({ x: 0, y: 0.05, z: RUNNER_PLAYER_Z }, true);
     body.current.setLinvel({ x: 0, y: 0, z: 0 }, true);
     body.current.setAngvel({ x: 0, y: 0, z: 0 }, true);
     setSliding(false);
     setSmoothedCameraPosition(new THREE.Vector3(0, 1.25, 3.1));
-    setSmoothedCameraTarget(new THREE.Vector3(0, 0.25, 0));
+    setSmoothedCameraTarget(new THREE.Vector3(0, 0.95, -1.55));
   };
 
   useEffect(() => {
@@ -148,38 +150,34 @@ const Player = () => {
     if (!body.current) return;
     const { forward, backward, leftward, rightward } = getKeys();
     let horizontalX = (rightward ? 1 : 0) - (leftward ? 1 : 0);
-    let horizontalZ = (backward ? 1 : 0) - (forward ? 1 : 0);
-    const inputLength = Math.hypot(horizontalX, horizontalZ);
+    const inputLength = Math.abs(horizontalX);
     if (inputLength > 0) {
       horizontalX /= inputLength;
-      horizontalZ /= inputLength;
     }
 
     // A character controller uses an intentional horizontal velocity instead of the rolling-ball impulse.
     const currentVelocity = body.current.linvel();
     const moveSpeed = sliding ? 1.8 : 3.2;
     body.current.setLinvel(
-      { x: horizontalX * moveSpeed, y: currentVelocity.y, z: horizontalZ * moveSpeed },
+      { x: horizontalX * moveSpeed, y: currentVelocity.y, z: 0 },
       true,
     );
 
-    const isMoving = inputLength > 0;
+    const isMoving = phase === "playing" || inputLength > 0;
     if (isMoving !== moving) setMoving(isMoving);
     if (rightward) setFacing("right");
     else if (leftward) setFacing("left");
-    else if (forward) setFacing("up");
+    else if (phase === "playing" || forward) setFacing("up");
     else if (backward) setFacing("down");
 
     const bodyPosition = body.current.translation();
-    // Follow the course progression and jumps, while X remains centered on the track.
-    const cameraPosition = new THREE.Vector3(0, 1.2, bodyPosition.z + 3.1);
-    const cameraTarget = new THREE.Vector3(0, 0.4, bodyPosition.z - 0.7);
+    const cameraPosition = new THREE.Vector3(0, 1.2, 3.1);
+    const cameraTarget = new THREE.Vector3(0, 0.95, -1.55);
     smoothedCameraPosition.lerp(cameraPosition, 5 * delta);
     smoothedCameraTarget.lerp(cameraTarget, 5 * delta);
     state.camera.position.copy(smoothedCameraPosition);
     state.camera.lookAt(smoothedCameraTarget);
 
-    if (bodyPosition.z < -(blocksCount * 4 + 2)) end();
     if (bodyPosition.y < -4) restart();
   });
 
@@ -188,12 +186,13 @@ const Player = () => {
       ref={body}
       canSleep={false}
       colliders={false}
+      enabledTranslations={[true, true, false]}
       enabledRotations={[false, false, false]}
       restitution={0}
       friction={1}
       linearDamping={4}
       angularDamping={1}
-      position={[0, 0.05, 0]}
+      position={[0, 0.05, RUNNER_PLAYER_Z]}
     >
       {/* Capsule collider: a standing character, unlike the ball used in the original game. */}
       <CapsuleCollider
