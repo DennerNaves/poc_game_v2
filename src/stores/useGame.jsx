@@ -6,6 +6,11 @@ const useGame = create(
     return {
       blocksCount: 25,
       blockSeed: 0,
+      runId: 0,
+      lives: 3,
+      defeated: false,
+      progress: 0,
+      trackLength: 102,
 
       playerName: "",
 
@@ -18,7 +23,7 @@ const useGame = create(
       launch: () => {
         set((state) => {
           if (state.phase === "home")
-            return { phase: "playing", startTime: Date.now(), endTime: 0 };
+            return { phase: "playing", startTime: Date.now(), endTime: 0, lives: 3, defeated: false, progress: 0 };
 
           return {};
         });
@@ -28,7 +33,7 @@ const useGame = create(
         set((state) => {
           // console.log(state);
           if (state.phase === "ready")
-            return { phase: "playing", startTime: Date.now(), endTime: 0 };
+            return { phase: "playing", startTime: Date.now(), endTime: 0, lives: 3, defeated: false, progress: 0 };
 
           return {};
         });
@@ -41,6 +46,28 @@ const useGame = create(
           return {};
         });
       },
+      restartRun: () => {
+        set((state) => ({
+          phase: "playing",
+          startTime: Date.now(),
+          endTime: 0,
+          blockSeed: Math.random(),
+          runId: state.runId + 1,
+          lives: 3,
+          defeated: false,
+          progress: 0,
+        }));
+      },
+      hitPlayer: () => {
+        set((state) => {
+          if (state.phase !== "playing") return {};
+          const lives = Math.max(0, state.lives - 1);
+          if (lives > 0) return { lives };
+          return { lives: 0, defeated: true, phase: "ended", endTime: Date.now() };
+        });
+      },
+      setProgress: (progress) => set(() => ({ progress })),
+      setTrackLength: (trackLength) => set(() => ({ trackLength })),
       setPlayerName: (name) => {
         set(() => ({ playerName: name }));
       },
@@ -48,7 +75,7 @@ const useGame = create(
       end: () => {
         set((state) => {
           if (state.phase === "playing")
-            return { phase: "ended", endTime: Date.now() };
+            return { phase: "ended", endTime: Date.now(), progress: state.trackLength };
 
           return {};
         });

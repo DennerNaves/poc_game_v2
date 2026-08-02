@@ -23,8 +23,13 @@ const Interface = () => {
   const { language, setLanguage, t } = useI18n();
 
   const launch = useGame((state) => state.launch);
-  const restart = useGame((state) => state.restart);
+  const restartRun = useGame((state) => state.restartRun);
   const phase = useGame((state) => state.phase);
+  const lives = useGame((state) => state.lives);
+  const defeated = useGame((state) => state.defeated);
+  const progress = useGame((state) => state.progress);
+  const trackLength = useGame((state) => state.trackLength);
+  const progressPercent = Math.min(100, Math.max(0, (progress / trackLength) * 100));
 
   const forward = useKeyboardControls((state) => state.forward);
   const backward = useKeyboardControls((state) => state.backward);
@@ -130,8 +135,13 @@ const Interface = () => {
     setLanguage("pt");
   };
 
-  const goBackHome = () => {
-    restart();
+  const restartCurrentRun = () => {
+    restartRun();
+  };
+
+  const triggerGameKey = (key, code = key) => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key, code, bubbles: true }));
+    window.dispatchEvent(new KeyboardEvent("keyup", { key, code, bubbles: true }));
   };
 
   const interfaceClassName = [
@@ -156,7 +166,7 @@ const Interface = () => {
               <img src="/paredis.png" alt={t.logoAlt} />
             </div>
             <div className="game-topbar__actions">
-              <button className="game-topbar__icon" onClick={goBackHome} aria-label={t.backHome}>
+              <button className="game-topbar__icon" onClick={restartCurrentRun} aria-label={t.restart}>
                 <img className="game-topbar__icon-image" src={backIcon} alt="" aria-hidden="true" />
               </button>
               <button
@@ -178,6 +188,13 @@ const Interface = () => {
           </div>
           <div ref={time} className="time">
             0.00
+          </div>
+          <div className="lives-hud" aria-label={`${lives} vidas restantes`}>
+            {[0, 1, 2].map((index) => (
+              <span key={index} className={index < lives ? "lives-hud__heart" : "lives-hud__heart lives-hud__heart--empty"}>
+                ♥
+              </span>
+            ))}
           </div>
         </>
       )}
@@ -366,8 +383,27 @@ const Interface = () => {
         </div>
       )}
 
-      {phase === "ended" && (
-        <div className="restart" onClick={restart}>
+      {phase === "ended" && defeated && (
+        <div className="defeat-overlay">
+          <div className="defeat-card">
+            <p className="defeat-card__eyebrow">Fim da corrida</p>
+            <h2>Você perdeu!</h2>
+            <p>Você chegou a {Math.round(progressPercent)}% da floresta.</p>
+            <div className="progress-timeline" aria-label={`Progresso: ${Math.round(progressPercent)}%`}>
+              <span className="progress-timeline__start">●</span>
+              <div className="progress-timeline__rail">
+                <div className="progress-timeline__fill" style={{ width: `${progressPercent}%` }} />
+                <span className="progress-timeline__player" style={{ left: `${progressPercent}%` }}>●</span>
+              </div>
+              <span className="progress-timeline__finish">⚑</span>
+            </div>
+            <button className="defeat-card__restart" onClick={restartRun}>Tentar novamente</button>
+          </div>
+        </div>
+      )}
+
+      {phase === "ended" && !defeated && (
+        <div className="restart" onClick={restartRun}>
           {t.restart}
         </div>
       )}
@@ -376,15 +412,25 @@ const Interface = () => {
         <div className="controls">
           <div className="key-wrapper">
             <div className="raw">
-              <div className={`key ${forward ? "active" : ""}`}>{t.keyUp}</div>
+              <div className={`key ${forward ? "active" : ""}`} onPointerDown={() => triggerGameKey("ArrowUp")}>
+                {t.keyUp}
+              </div>
             </div>
             <div className="raw">
-              <div className={`key ${leftward ? "active" : ""}`}>{t.keyLeft}</div>
-              <div className={`key ${backward ? "active" : ""}`}>{t.keyDown}</div>
-              <div className={`key ${rightward ? "active" : ""}`}>{t.keyRight}</div>
+              <div className={`key ${leftward ? "active" : ""}`} onPointerDown={() => triggerGameKey("ArrowLeft")}>
+                {t.keyLeft}
+              </div>
+              <div className={`key ${backward ? "active" : ""}`} onPointerDown={() => triggerGameKey("ArrowDown")}>
+                {t.keyDown}
+              </div>
+              <div className={`key ${rightward ? "active" : ""}`} onPointerDown={() => triggerGameKey("ArrowRight")}>
+                {t.keyRight}
+              </div>
             </div>
             <div className="raw">
-              <div className={`key ${jump ? "active" : ""} large`}>{t.keySpace}</div>
+              <div className={`key ${jump ? "active" : ""} large`} onPointerDown={() => triggerGameKey(" ", "Space")}>
+                {t.keySpace}
+              </div>
             </div>
           </div>
         </div>

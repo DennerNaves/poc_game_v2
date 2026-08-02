@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import {
+  BallCollider,
   CuboidCollider,
   RapierRigidBody,
   RigidBody,
@@ -9,6 +10,7 @@ import { useFrame } from "@react-three/fiber";
 import { Float, Text } from "@react-three/drei";
 import { Crown } from "../assets/Crown";
 import useGame from "../stores/useGame.jsx";
+import { RUNNER_LANES, RUNNER_SPEED } from "../constants/runner.js";
 
 type Vec3 = [number, number, number];
 
@@ -25,8 +27,15 @@ const foliageMaterials = [
   new THREE.MeshStandardMaterial({ color: "#155C31", flatShading: true }),
 ];
 const shrubMaterial = new THREE.MeshStandardMaterial({ color: "#368B42", flatShading: true });
+const logMaterial = new THREE.MeshStandardMaterial({ color: "#75401F", roughness: 0.9 });
+const logEndMaterial = new THREE.MeshStandardMaterial({ color: "#B8753E", roughness: 0.9 });
+const rockMaterial = new THREE.MeshStandardMaterial({ color: "#74786F", roughness: 0.82, metalness: 0.02 });
+const rockMarkMaterial = new THREE.MeshStandardMaterial({ color: "#555A53", roughness: 0.95 });
 const canopyGeometry = new THREE.IcosahedronGeometry(1, 2);
 const shrubGeometry = new THREE.DodecahedronGeometry(1, 1);
+const rollingRockRadius = 0.58;
+const rollingRockGeometry = new THREE.SphereGeometry(rollingRockRadius, 32, 20);
+const rockMarkGeometry = new THREE.CircleGeometry(0.1, 16);
 
 function Tree({ position, scale = 1, variant = 0 }: { position: Vec3; scale?: number; variant?: number }) {
   const foliageMaterial = foliageMaterials[variant % foliageMaterials.length];
@@ -343,28 +352,117 @@ function RunnerTrackPhysics({ length }: { length: number }) {
   );
 }
 
+function FallenLog({ startZ, progress }: { startZ: number; progress: React.MutableRefObject<number> }) {
+  const body = useRef<RapierRigidBody | null>(null);
+
+  useFrame(() => {
+    body.current?.setNextKinematicTranslation({ x: 0, y: 0.28, z: startZ + progress.current });
+  });
+
+  return (
+    <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[0, 0.28, startZ]} friction={1} userData={{ hazard: true }}>
+      <CuboidCollider args={[1.95, 0.28, 0.28]} sensor />
+      <mesh material={logMaterial} rotation-z={Math.PI / 2} castShadow receiveShadow>
+        <cylinderGeometry args={[0.28, 0.34, 3.9, 10]} />
+      </mesh>
+      <mesh material={logEndMaterial} position={[-1.956, 0, 0]} rotation-y={-Math.PI / 2} castShadow>
+        <circleGeometry args={[0.282, 10]} />
+      </mesh>
+      <mesh material={logEndMaterial} position={[1.956, 0, 0]} rotation-y={Math.PI / 2} castShadow>
+        <circleGeometry args={[0.282, 10]} />
+      </mesh>
+    </RigidBody>
+  );
+}
+
+function RollingRock({ startZ, laneX, progress }: { startZ: number; laneX: number; progress: React.MutableRefObject<number> }) {
+  const body = useRef<RapierRigidBody | null>(null);
+  const rock = useRef<THREE.Group>(null);
+
+  useFrame(() => {
+    const distance = progress.current;
+    body.current?.setNextKinematicTranslation({ x: laneX, y: rollingRockRadius, z: startZ + distance });
+    if (rock.current) rock.current.rotation.x = -distance / rollingRockRadius;
+  });
+
+  return (
+    <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[laneX, rollingRockRadius, startZ]} friction={1} userData={{ hazard: true }}>
+      <BallCollider args={[rollingRockRadius]} sensor />
+      <group ref={rock}>
+        <mesh geometry={rollingRockGeometry} material={rockMaterial} castShadow receiveShadow />
+        <mesh geometry={rockMarkGeometry} material={rockMarkMaterial} position={[0.11, 0.15, rollingRockRadius + 0.003]} />
+        <mesh geometry={rockMarkGeometry} material={rockMarkMaterial} position={[-0.16, -0.2, rollingRockRadius + 0.003]} scale={0.65} />
+      </group>
+    </RigidBody>
+  );
+}
+
+function RunnerObstacles({ progress }: { progress: React.MutableRefObject<number> }) {
+  return (
+    <>
+      <FallenLog startZ={-17} progress={progress} />
+      <RollingRock startZ={-34} laneX={RUNNER_LANES[0]} progress={progress} />
+      <RollingRock startZ={-34} laneX={RUNNER_LANES[2]} progress={progress} />
+      <FallenLog startZ={-53} progress={progress} />
+      <RollingRock startZ={-71} laneX={RUNNER_LANES[0]} progress={progress} />
+      <RollingRock startZ={-71} laneX={RUNNER_LANES[1]} progress={progress} />
+    </>
+  );
+}
+
 export const Level = ({
   count = 5,
 }) => {
   const world = useRef<THREE.Group>(null);
+  const progress = useRef(0);
   const phase = useGame((state) => state.phase);
+  const runId = useGame((state) => state.runId);
   const end = useGame((state) => state.end);
+  const setProgress = useGame((state) => state.setProgress);
+  const setTrackLength = useGame((state) => state.setTrackLength);
   const finishDistance = count * 4 + 2;
+  const lastPublishedProgress = useRef(-1);
 
   useEffect(() => {
-    if ((phase === "home" || phase === "ready") && world.current) world.current.position.z = 0;
+    setTrackLength(finishDistance);
+  }, [finishDistance, setTrackLength]);
+
+  useEffect(() => {
+    if (phase === "home" || phase === "ready") {
+      progress.current = 0;
+      lastPublishedProgress.current = 0;
+      setProgress(0);
+      if (world.current) world.current.position.z = 0;
+    }
   }, [phase]);
+
+  useEffect(() => {
+    if (runId === 0) return;
+    progress.current = 0;
+    lastPublishedProgress.current = 0;
+    setProgress(0);
+    if (world.current) world.current.position.z = 0;
+  }, [runId, setProgress]);
 
   useFrame((_, delta) => {
     if (!world.current || phase !== "playing") return;
 
-    world.current.position.z += 4 * delta;
-    if (world.current.position.z >= finishDistance) end();
+    progress.current += RUNNER_SPEED * delta;
+    world.current.position.z = progress.current;
+    if (progress.current - lastPublishedProgress.current >= 0.2) {
+      lastPublishedProgress.current = progress.current;
+      setProgress(progress.current);
+    }
+    if (progress.current >= finishDistance) {
+      setProgress(finishDistance);
+      end();
+    }
   });
 
   return (
     <>
       <RunnerTrackPhysics length={count + 2} />
+      <RunnerObstacles progress={progress} />
       <group ref={world}>
         <BlockStart position={[0, 0, 0]} />
         <BlockEnd position={[0, 0, -(count + 1) * 4]} />
