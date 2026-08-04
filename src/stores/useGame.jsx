@@ -4,7 +4,8 @@ import { subscribeWithSelector } from "zustand/middleware";
 const useGame = create(
   subscribeWithSelector((set) => {
     return {
-      blocksCount: 25,
+      // 63 blocks × 1.30 = 81.9; use 82 whole blocks for a 30% longer phase.
+      blocksCount: 82,
       blockSeed: 0,
       runId: 0,
       lives: 3,
@@ -23,7 +24,15 @@ const useGame = create(
       launch: () => {
         set((state) => {
           if (state.phase === "home")
-            return { phase: "playing", startTime: Date.now(), endTime: 0, lives: 3, defeated: false, progress: 0 };
+            return {
+              phase: "playing",
+              startTime: Date.now(),
+              endTime: 0,
+              lives: 3,
+              defeated: false,
+              progress: 0,
+              blockSeed: Math.random(),
+            };
 
           return {};
         });
@@ -57,6 +66,12 @@ const useGame = create(
           defeated: false,
           progress: 0,
         }));
+      },
+      pause: () => {
+        set((state) => (state.phase === "playing" ? { phase: "paused" } : {}));
+      },
+      resume: () => {
+        set((state) => (state.phase === "paused" ? { phase: "playing" } : {}));
       },
       hitPlayer: () => {
         set((state) => {

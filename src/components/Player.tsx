@@ -92,9 +92,8 @@ function CharacterSprite({ facing, moving, sliding, invulnerable }: { facing: Fa
 
 const Player = () => {
   const body = useRef<RapierRigidBody | null>(null);
-  const [subscribeKeys, getKeys] = useKeyboardControls();
+  const [subscribeKeys] = useKeyboardControls();
   const { rapier, world } = useRapier();
-  const [facing, setFacing] = useState<Facing>("down");
   const [moving, setMoving] = useState(false);
   const [sliding, setSliding] = useState(false);
   const [invulnerable, setInvulnerable] = useState(false);
@@ -113,13 +112,8 @@ const Player = () => {
 
   const jump = () => {
     if (!body.current || sliding || isAirborne.current) return;
-    const origin = body.current.translation();
-    origin.y += 0.12;
-    const hit = world.castRay(new rapier.Ray(origin, { x: 0, y: -1, z: 0 }), 10, true, undefined, undefined, undefined, body.current);
-    if (hit && hit.timeOfImpact < 0.25) {
-      isAirborne.current = true;
-      body.current.applyImpulse({ x: 0, y: 0.75, z: 0 }, true);
-    }
+    isAirborne.current = true;
+    body.current.applyImpulse({ x: 0, y: 0.75, z: 0 }, true);
   };
 
   const slide = () => {
@@ -192,24 +186,13 @@ const Player = () => {
 
   useFrame((state, delta) => {
     if (!body.current) return;
-    const { forward, backward } = getKeys();
     const bodyPosition = body.current.translation();
     // Runner anchor: collisions and physics can never advance the character along the track.
     if (Math.abs(bodyPosition.z - RUNNER_PLAYER_Z) > 0.0001) {
       body.current.setTranslation({ x: bodyPosition.x, y: bodyPosition.y, z: RUNNER_PLAYER_Z }, true);
     }
 
-    const groundProbe = { ...bodyPosition, y: bodyPosition.y + 0.12 };
-    const groundHit = world.castRay(
-      new rapier.Ray(groundProbe, { x: 0, y: -1, z: 0 }),
-      0.3,
-      true,
-      undefined,
-      undefined,
-      undefined,
-      body.current,
-    );
-    if (groundHit && groundHit.timeOfImpact < 0.25 && body.current.linvel().y <= 0.05) {
+    if (bodyPosition.y <= 0.12 && body.current.linvel().y <= 0.05) {
       isAirborne.current = false;
     }
     const horizontalDistance = RUNNER_LANES[laneIndex.current] - bodyPosition.x;
@@ -225,11 +208,6 @@ const Player = () => {
     const isChangingLane = Math.abs(horizontalDistance) > 0.04;
     const isMoving = phase === "playing" || isChangingLane;
     if (isMoving !== moving) setMoving(isMoving);
-    if (horizontalDistance > 0.04) setFacing("right");
-    else if (horizontalDistance < -0.04) setFacing("left");
-    else if (phase === "playing" || forward) setFacing("up");
-    else if (backward) setFacing("down");
-
     const cameraPosition = new THREE.Vector3(0, 1.2, 3.1);
     const cameraTarget = new THREE.Vector3(0, 0.95, -1.55);
     smoothedCameraPosition.lerp(cameraPosition, 5 * delta);
@@ -260,7 +238,7 @@ const Player = () => {
         args={sliding ? [0.18, 0.22] : [0.36, 0.22]}
         position={[0, sliding ? 0.4 : 0.58, 0]}
       />
-      <CharacterSprite facing={facing} moving={moving} sliding={sliding} invulnerable={invulnerable} />
+      <CharacterSprite facing="up" moving={moving} sliding={sliding} invulnerable={invulnerable} />
     </RigidBody>
   );
 };

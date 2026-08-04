@@ -1,13 +1,12 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import {
-  BallCollider,
   CuboidCollider,
   RapierRigidBody,
   RigidBody,
 } from "@react-three/rapier";
 import { useFrame } from "@react-three/fiber";
-import { Float, Text } from "@react-three/drei";
+import { Float, Text, useGLTF } from "@react-three/drei";
 import { Crown } from "../assets/Crown";
 import useGame from "../stores/useGame.jsx";
 import { RUNNER_LANES, RUNNER_SPEED } from "../constants/runner.js";
@@ -27,33 +26,68 @@ const foliageMaterials = [
   new THREE.MeshStandardMaterial({ color: "#155C31", flatShading: true }),
 ];
 const shrubMaterial = new THREE.MeshStandardMaterial({ color: "#368B42", flatShading: true });
+const treeBarkMaterial = new THREE.MeshStandardMaterial({ color: "#5A321B", roughness: 0.95 });
+const treeLeafMaterials = [
+  new THREE.MeshStandardMaterial({ color: "#1D6F3A", roughness: 0.95 }),
+  new THREE.MeshStandardMaterial({ color: "#277B38", roughness: 0.95 }),
+  new THREE.MeshStandardMaterial({ color: "#155B2E", roughness: 0.95 }),
+  new THREE.MeshStandardMaterial({ color: "#246837", roughness: 0.95 }),
+  new THREE.MeshStandardMaterial({ color: "#0F552D", roughness: 0.95 }),
+];
 const logMaterial = new THREE.MeshStandardMaterial({ color: "#75401F", roughness: 0.9 });
 const logEndMaterial = new THREE.MeshStandardMaterial({ color: "#B8753E", roughness: 0.9 });
-const rockMaterial = new THREE.MeshStandardMaterial({ color: "#74786F", roughness: 0.82, metalness: 0.02 });
-const rockMarkMaterial = new THREE.MeshStandardMaterial({ color: "#555A53", roughness: 0.95 });
+const importedRockMaterials = [
+  new THREE.MeshStandardMaterial({ color: "#746B58", roughness: 0.95 }),
+  new THREE.MeshStandardMaterial({ color: "#5E6557", roughness: 0.95 }),
+];
 const canopyGeometry = new THREE.IcosahedronGeometry(1, 2);
 const shrubGeometry = new THREE.DodecahedronGeometry(1, 1);
-const rollingRockRadius = 0.58;
-const rollingRockGeometry = new THREE.SphereGeometry(rollingRockRadius, 32, 20);
-const rockMarkGeometry = new THREE.CircleGeometry(0.1, 16);
+const meadowGeometry = new THREE.PlaneGeometry(1, 1);
+const forestStoneGeometry = new THREE.DodecahedronGeometry(1, 0);
+const fallenLogRadius = 0.2;
+const groundRockHeight = 0.95;
+const groundRockHitbox = { halfWidth: 0.43, halfHeight: groundRockHeight / 2 };
+const meadowMaterials = [
+  new THREE.MeshStandardMaterial({ color: "#5CBD4F", roughness: 1, side: THREE.DoubleSide }),
+  new THREE.MeshStandardMaterial({ color: "#6AC85B", roughness: 1, side: THREE.DoubleSide }),
+  new THREE.MeshStandardMaterial({ color: "#4EAD47", roughness: 1, side: THREE.DoubleSide }),
+];
+const forestStoneMaterials = [
+  new THREE.MeshStandardMaterial({ color: "#69735D", flatShading: true, roughness: 1 }),
+  new THREE.MeshStandardMaterial({ color: "#7B7861", flatShading: true, roughness: 1 }),
+];
 
-function Tree({ position, scale = 1, variant = 0 }: { position: Vec3; scale?: number; variant?: number }) {
-  const foliageMaterial = foliageMaterials[variant % foliageMaterials.length];
-  return (
-    <group position={position} scale={scale}>
-      <mesh material={trunkMaterial} position={[0, 0.42, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.12, 0.16, 0.84, 8]} />
-      </mesh>
-      <mesh geometry={canopyGeometry} material={foliageMaterial} position={[0, 1.22, 0]} scale={[0.62, 0.68, 0.62]} castShadow>
-      </mesh>
-      <mesh geometry={canopyGeometry} material={foliageMaterial} position={[-0.33, 1.12, 0.04]} scale={[0.46, 0.5, 0.46]} castShadow>
-      </mesh>
-      <mesh geometry={canopyGeometry} material={foliageMaterial} position={[0.33, 1.13, -0.02]} scale={[0.48, 0.52, 0.48]} castShadow>
-      </mesh>
-      <mesh geometry={canopyGeometry} material={foliageMaterial} position={[0.02, 1.65, 0]} scale={[0.43, 0.5, 0.43]} castShadow>
-      </mesh>
-    </group>
-  );
+
+const treeAssets = [
+  "./models/CommonTree_1.glb?v=2",
+  "./models/CommonTree_3.glb?v=2",
+  "./models/CommonTree_5.glb?v=2",
+  "./models/Pine_2.glb?v=2",
+  "./models/Pine_5.glb?v=2",
+];
+
+function ForestTree({ position, scale = 1, variant = 0 }: { position: Vec3; scale?: number; variant?: number }) {
+  const modelIndex = variant % treeAssets.length;
+  const gltf = useGLTF(treeAssets[modelIndex]);
+  const tree = useMemo(() => gltf.scene.clone(true), [gltf.scene]);
+  const leafMaterial = treeLeafMaterials[modelIndex];
+
+  useEffect(() => {
+    tree.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return;
+      const colorize = (source: THREE.Material) =>
+        /tree_bark|bark|trunk|wood|stem|branch/i.test(source.name)
+          ? treeBarkMaterial
+          : leafMaterial;
+      object.material = Array.isArray(object.material)
+        ? object.material.map(colorize)
+        : colorize(object.material);
+      object.castShadow = false;
+      object.receiveShadow = false;
+    });
+  }, [leafMaterial, tree]);
+
+  return <primitive object={tree} position={position} scale={scale} rotation={[0, modelIndex * 0.7, 0]} />;
 }
 
 function Underbrush({ position, variant }: { position: Vec3; variant: number }) {
@@ -67,21 +101,65 @@ function Underbrush({ position, variant }: { position: Vec3; variant: number }) 
   );
 }
 
+function ForestDetails({ position, variant }: { position: Vec3; variant: number }) {
+  const meadowSize = 0.18 + (variant % 4) * 0.035;
+  const stoneScale = 0.055 + (variant % 3) * 0.025;
+  return (
+    <group position={position}>
+      {/* A few low details break up the otherwise flat lawn without changing the runner path. */}
+      <mesh
+        geometry={meadowGeometry}
+        material={meadowMaterials[variant % meadowMaterials.length]}
+        position={[-0.13, 0.012, 0.04]}
+        rotation={[-Math.PI / 2, 0.25 * variant, 0]}
+        scale={[meadowSize * 1.5, meadowSize, 1]}
+      />
+      <mesh
+        geometry={meadowGeometry}
+        material={meadowMaterials[(variant + 1) % meadowMaterials.length]}
+        position={[0.12, 0.014, -0.07]}
+        rotation={[-Math.PI / 2, -0.35 * variant, 0]}
+        scale={[meadowSize, meadowSize * 0.75, 1]}
+      />
+      {variant % 2 === 0 && (
+        <mesh
+          geometry={forestStoneGeometry}
+          material={forestStoneMaterials[variant % forestStoneMaterials.length]}
+          position={[0.25, stoneScale * 0.65, 0.12]}
+          scale={[stoneScale * 1.3, stoneScale, stoneScale]}
+          rotation={[0.12, variant, 0.08]}
+        />
+      )}
+    </group>
+  );
+}
+
 function TreeBoundary({ length }: { length: number }) {
-  const treeCount = length * 5 + 8;
+  // Multiple staggered rows keep the horizon and the sides of the camera full at every point in the run.
+  // The track spans four units per block while tree rows are 1.62 units apart.
+  // Include a generous buffer after the goal so the final approach stays forested too.
+  const treeCount = Math.ceil(length * 2.5) + 24;
   return (
     <>
       {Array.from({ length: treeCount }, (_, index) => {
-        const z = 2 - index * 0.9;
-        const scale = 0.88 + ((index * 17) % 4) * 0.08;
+        const z = 3 - index * 1.62;
+        const scale = 0.2 + ((index * 17) % 5) * 0.016;
+        const alternate = index % 2 === 0 ? 1 : -1;
         return (
           <React.Fragment key={index}>
-            <Tree position={[-2.42, 0, z]} scale={scale} variant={index} />
-            <Tree position={[2.42, 0, z - 0.28]} scale={scale * 1.04} variant={index + 1} />
-            <Tree position={[-3.12, 0, z - 0.38]} scale={scale * 1.08} variant={index + 2} />
-            <Tree position={[3.12, 0, z + 0.18]} scale={scale * 0.96} variant={index + 3} />
-            <Underbrush position={[-2.23, 0, z - 0.42]} variant={index} />
-            <Underbrush position={[2.23, 0, z + 0.2]} variant={index + 1} />
+            <ForestTree position={[-2.45, 0, z]} scale={scale} variant={index} />
+            <ForestTree position={[2.45, 0, z - 0.35]} scale={scale * 1.06} variant={index + 1} />
+            <ForestTree position={[-3.18, 0, z - 0.64]} scale={scale * 0.92} variant={index + 2} />
+            <ForestTree position={[3.2, 0, z + 0.24]} scale={scale * 0.98} variant={index + 3} />
+            <ForestTree position={[-4.15, 0, z - 0.15]} scale={scale * 1.25} variant={index + 4} />
+            <ForestTree position={[4.12, 0, z - 0.82]} scale={scale * 1.2} variant={index + 5} />
+            <ForestTree position={[alternate * 5.1, 0, z - 0.4]} scale={scale * 1.48} variant={index + 6} />
+            <Underbrush position={[-2.16, 0, z - 0.36]} variant={index} />
+            <Underbrush position={[2.16, 0, z + 0.22]} variant={index + 1} />
+            <Underbrush position={[-3.62, 0, z + 0.28]} variant={index + 2} />
+            <Underbrush position={[3.6, 0, z - 0.46]} variant={index + 3} />
+            <ForestDetails position={[-2.62, 0, z - 0.95]} variant={index} />
+            <ForestDetails position={[2.64, 0, z - 0.72]} variant={index + 3} />
           </React.Fragment>
         );
       })}
@@ -333,7 +411,7 @@ function Bounds({ length = 1 }) {
       <mesh
         geometry={boxGeometry}
         material={grassMaterial}
-        scale={[4, 0.2, 4 * length]}
+        scale={[12, 0.2, 4 * length]}
         position={[0, -0.1, -(length * 2) + 2]}
         receiveShadow
       />
@@ -352,66 +430,165 @@ function RunnerTrackPhysics({ length }: { length: number }) {
   );
 }
 
-function FallenLog({ startZ, progress }: { startZ: number; progress: React.MutableRefObject<number> }) {
+function FallenLogHitbox({ startZ, progress }: { startZ: number; progress: React.MutableRefObject<number> }) {
   const body = useRef<RapierRigidBody | null>(null);
 
   useFrame(() => {
-    body.current?.setNextKinematicTranslation({ x: 0, y: 0.28, z: startZ + progress.current });
+    body.current?.setTranslation({ x: 0, y: fallenLogRadius, z: startZ + progress.current }, true);
   });
 
   return (
-    <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[0, 0.28, startZ]} friction={1} userData={{ hazard: true }}>
-      <CuboidCollider args={[1.95, 0.28, 0.28]} sensor />
-      <mesh material={logMaterial} rotation-z={Math.PI / 2} castShadow receiveShadow>
-        <cylinderGeometry args={[0.28, 0.34, 3.9, 10]} />
-      </mesh>
-      <mesh material={logEndMaterial} position={[-1.956, 0, 0]} rotation-y={-Math.PI / 2} castShadow>
-        <circleGeometry args={[0.282, 10]} />
-      </mesh>
-      <mesh material={logEndMaterial} position={[1.956, 0, 0]} rotation-y={Math.PI / 2} castShadow>
-        <circleGeometry args={[0.282, 10]} />
-      </mesh>
+    <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[0, fallenLogRadius, startZ]} friction={1} userData={{ hazard: true }}>
+      <CuboidCollider args={[1.95, fallenLogRadius, fallenLogRadius]} sensor />
     </RigidBody>
   );
 }
 
-function RollingRock({ startZ, laneX, progress }: { startZ: number; laneX: number; progress: React.MutableRefObject<number> }) {
+function FallenLogVisual({ startZ }: { startZ: number }) {
+  return (
+    <group position={[0, fallenLogRadius, startZ]}>
+      <mesh material={logMaterial} rotation-z={Math.PI / 2} castShadow receiveShadow>
+        <cylinderGeometry args={[fallenLogRadius, 0.24, 3.9, 10]} />
+      </mesh>
+      <mesh material={logEndMaterial} position={[-1.956, 0, 0]} rotation-y={-Math.PI / 2} castShadow>
+        <circleGeometry args={[fallenLogRadius + 0.002, 10]} />
+      </mesh>
+      <mesh material={logEndMaterial} position={[1.956, 0, 0]} rotation-y={Math.PI / 2} castShadow>
+        <circleGeometry args={[fallenLogRadius + 0.002, 10]} />
+      </mesh>
+    </group>
+  );
+}
+
+function GroundRockHitbox({ startZ, laneX, progress }: { startZ: number; laneX: number; progress: React.MutableRefObject<number> }) {
   const body = useRef<RapierRigidBody | null>(null);
-  const rock = useRef<THREE.Group>(null);
 
   useFrame(() => {
     const distance = progress.current;
-    body.current?.setNextKinematicTranslation({ x: laneX, y: rollingRockRadius, z: startZ + distance });
-    if (rock.current) rock.current.rotation.x = -distance / rollingRockRadius;
+    body.current?.setTranslation({ x: laneX, y: groundRockHitbox.halfHeight, z: startZ + distance }, true);
   });
 
   return (
-    <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[laneX, rollingRockRadius, startZ]} friction={1} userData={{ hazard: true }}>
-      <BallCollider args={[rollingRockRadius]} sensor />
-      <group ref={rock}>
-        <mesh geometry={rollingRockGeometry} material={rockMaterial} castShadow receiveShadow />
-        <mesh geometry={rockMarkGeometry} material={rockMarkMaterial} position={[0.11, 0.15, rollingRockRadius + 0.003]} />
-        <mesh geometry={rockMarkGeometry} material={rockMarkMaterial} position={[-0.16, -0.2, rollingRockRadius + 0.003]} scale={0.65} />
-      </group>
+    <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[laneX, groundRockHitbox.halfHeight, startZ]} friction={1} userData={{ hazard: true }}>
+      <CuboidCollider args={[groundRockHitbox.halfWidth, groundRockHitbox.halfHeight, groundRockHitbox.halfWidth]} sensor />
     </RigidBody>
   );
 }
 
-function RunnerObstacles({ progress }: { progress: React.MutableRefObject<number> }) {
+function ForestRockModel({ asset, scale, rotation, material }: { asset: string; scale: Vec3; rotation: number; material: THREE.Material }) {
+  const gltf = useGLTF(asset);
+  const model = useMemo(() => gltf.scene.clone(true), [gltf.scene]);
+
+  useEffect(() => {
+    model.traverse((object) => {
+      if (object instanceof THREE.Mesh) {
+        object.material = material;
+        object.castShadow = false;
+        object.receiveShadow = false;
+      }
+    });
+  }, [material, model]);
+
+  return <primitive object={model} scale={scale} rotation={[0, rotation, 0]} />;
+}
+
+function GroundRockVisual({ startZ, laneX, variant }: { startZ: number; laneX: number; variant: number }) {
+  const model = variant % 2;
+  const assets = ["./models/Rock_Medium_1.glb", "./models/Rock_Medium_2.glb"];
+  const scales: Vec3[] = [
+    [0.3, 0.36, 0.32],
+    [0.31, 0.4, 0.38],
+  ];
+  return (
+    <group position={[laneX, 0, startZ]}>
+      <ForestRockModel
+        asset={assets[model]}
+        scale={scales[model]}
+        rotation={variant % 3 === 0 ? -0.18 : 0.18}
+        material={importedRockMaterials[model]}
+      />
+    </group>
+  );
+}
+
+useGLTF.preload("./models/Rock_Medium_1.glb");
+useGLTF.preload("./models/Rock_Medium_2.glb");
+treeAssets.forEach((asset) => useGLTF.preload(asset));
+
+function createChallenges(count: number, seed: number) {
+    // A small seeded generator lets every run be different while keeping one coherent layout per run.
+    let value = Math.floor(seed * 2_147_483_647) || 1;
+    const random = () => {
+      value = (value * 16_807) % 2_147_483_647;
+      return (value - 1) / 2_147_483_646;
+    };
+    const challengeCount = Math.max(12, Math.floor(count / 3));
+    const firstZ = -16;
+    const lastZ = -(count * 4 - 10);
+    let previousKind: "log" | "rocks" = "rocks";
+    let previousSafeLane = -1;
+
+  return Array.from({ length: challengeCount }, (_, index) => {
+      const ratio = challengeCount === 1 ? 0 : index / (challengeCount - 1);
+      const startZ = firstZ + (lastZ - firstZ) * ratio;
+      // A log is guaranteed roughly every three challenges, with a few extra
+      // variations between them. Never place two in a row so every jump has
+      // room to be read and performed.
+      const scheduledLog = index % 3 === 1;
+      const bonusLog = random() < 0.24;
+      if (previousKind !== "log" && (scheduledLog || bonusLog)) {
+        previousKind = "log";
+        return { kind: "log" as const, startZ };
+      }
+
+      let safeLane = Math.floor(random() * RUNNER_LANES.length);
+      if (safeLane === previousSafeLane) safeLane = (safeLane + 1 + Math.floor(random() * 2)) % RUNNER_LANES.length;
+      previousSafeLane = safeLane;
+      previousKind = "rocks";
+      // Every rock challenge blocks two of the three lanes, forcing a meaningful lane choice.
+      return {
+        kind: "rocks" as const,
+        startZ,
+        lanes: [...RUNNER_LANES.keys()].filter((lane) => lane !== safeLane),
+      };
+  });
+}
+
+function RunnerHazards({ challenges, progress }: { challenges: any[]; progress: React.MutableRefObject<number> }) {
   return (
     <>
-      <FallenLog startZ={-17} progress={progress} />
-      <RollingRock startZ={-34} laneX={RUNNER_LANES[0]} progress={progress} />
-      <RollingRock startZ={-34} laneX={RUNNER_LANES[2]} progress={progress} />
-      <FallenLog startZ={-53} progress={progress} />
-      <RollingRock startZ={-71} laneX={RUNNER_LANES[0]} progress={progress} />
-      <RollingRock startZ={-71} laneX={RUNNER_LANES[1]} progress={progress} />
+      {challenges.map((challenge, index) =>
+        challenge.kind === "log" ? (
+          <FallenLogHitbox key={`log-hitbox-${index}`} startZ={challenge.startZ} progress={progress} />
+        ) : (
+          challenge.lanes.map((lane) => (
+            <GroundRockHitbox key={`rock-hitbox-${index}-${lane}`} startZ={challenge.startZ} laneX={RUNNER_LANES[lane]} progress={progress} />
+          ))
+        ),
+      )}
+    </>
+  );
+}
+
+function RunnerObstacleVisuals({ challenges, progress }: { challenges: any[]; progress: React.MutableRefObject<number> }) {
+  return (
+    <>
+      {challenges.map((challenge, index) =>
+        challenge.kind === "log" ? (
+          <FallenLogVisual key={`log-visual-${index}`} startZ={challenge.startZ} />
+        ) : (
+          challenge.lanes.map((lane) => (
+            <GroundRockVisual key={`rock-visual-${index}-${lane}`} startZ={challenge.startZ} laneX={RUNNER_LANES[lane]} variant={index + lane} />
+          ))
+        ),
+      )}
     </>
   );
 }
 
 export const Level = ({
   count = 5,
+  seed = 0,
 }) => {
   const world = useRef<THREE.Group>(null);
   const progress = useRef(0);
@@ -422,6 +599,7 @@ export const Level = ({
   const setTrackLength = useGame((state) => state.setTrackLength);
   const finishDistance = count * 4 + 2;
   const lastPublishedProgress = useRef(-1);
+  const challenges = useMemo(() => createChallenges(count, seed), [count, seed]);
 
   useEffect(() => {
     setTrackLength(finishDistance);
@@ -447,7 +625,12 @@ export const Level = ({
   useFrame((_, delta) => {
     if (!world.current || phase !== "playing") return;
 
-    progress.current += RUNNER_SPEED * delta;
+    // Ease from the base speed to 2x across the whole phase. The smoothstep
+    // curve avoids a noticeable acceleration step at the beginning or end.
+    const completion = THREE.MathUtils.clamp(progress.current / finishDistance, 0, 1);
+    const easedCompletion = completion * completion * (3 - 2 * completion);
+    const currentSpeed = RUNNER_SPEED * (1 + easedCompletion);
+    progress.current += currentSpeed * delta;
     world.current.position.z = progress.current;
     if (progress.current - lastPublishedProgress.current >= 0.2) {
       lastPublishedProgress.current = progress.current;
@@ -462,11 +645,12 @@ export const Level = ({
   return (
     <>
       <RunnerTrackPhysics length={count + 2} />
-      <RunnerObstacles progress={progress} />
+      <RunnerHazards challenges={challenges} progress={progress} />
       <group ref={world}>
         <BlockStart position={[0, 0, 0]} />
         <BlockEnd position={[0, 0, -(count + 1) * 4]} />
         <Bounds length={count + 2} />
+        <RunnerObstacleVisuals challenges={challenges} progress={progress} />
       </group>
     </>
   );

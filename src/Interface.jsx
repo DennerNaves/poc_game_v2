@@ -1,9 +1,9 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useKeyboardControls } from "@react-three/drei";
-import { addEffect } from "@react-three/fiber";
-import accessibilityIcon from "./assets/accessibility_icon.png";
 import backIcon from "./assets/back_icon.png";
 import fullscreenIcon from "./assets/fullscreen_icon.png";
+import playButtonIcon from "./assets/play_button.png";
+import pauseButtonIcon from "./assets/pause_button.png";
 import { useI18n } from "./i18n/I18nProvider.jsx";
 import useGame from "./stores/useGame.jsx";
 
@@ -17,13 +17,14 @@ const defaultAccessibilitySettings = {
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 
 const Interface = () => {
-  const time = useRef();
   const [isAccessibilityModalOpen, setIsAccessibilityModalOpen] = useState(false);
   const [accessibilitySettings, setAccessibilitySettings] = useState(defaultAccessibilitySettings);
   const { language, setLanguage, t } = useI18n();
 
   const launch = useGame((state) => state.launch);
   const restartRun = useGame((state) => state.restartRun);
+  const pause = useGame((state) => state.pause);
+  const resume = useGame((state) => state.resume);
   const phase = useGame((state) => state.phase);
   const lives = useGame((state) => state.lives);
   const defeated = useGame((state) => state.defeated);
@@ -36,26 +37,6 @@ const Interface = () => {
   const leftward = useKeyboardControls((state) => state.leftward);
   const rightward = useKeyboardControls((state) => state.rightward);
   const jump = useKeyboardControls((state) => state.jump);
-
-  useEffect(() => {
-    const unsubscribeEffect = addEffect(() => {
-      const state = useGame.getState();
-
-      let elapsedTime = 0;
-
-      if (state.phase === "playing") elapsedTime = Date.now() - state.startTime;
-      else if (state.phase === "ended") elapsedTime = state.endTime - state.startTime;
-
-      elapsedTime /= 1000;
-      elapsedTime = elapsedTime.toFixed(2);
-
-      if (time.current) time.current.textContent = elapsedTime;
-    });
-
-    return () => {
-      unsubscribeEffect();
-    };
-  }, []);
 
   useEffect(() => {
     if (phase !== "home") {
@@ -162,19 +143,21 @@ const Interface = () => {
       {phase !== "home" && (
         <>
           <div className="game-topbar">
-            <div className="logo">
-              <img src="/paredis.png" alt={t.logoAlt} />
-            </div>
             <div className="game-topbar__actions">
               <button className="game-topbar__icon" onClick={restartCurrentRun} aria-label={t.restart}>
                 <img className="game-topbar__icon-image" src={backIcon} alt="" aria-hidden="true" />
               </button>
               <button
-                className="game-topbar__icon"
-                onClick={() => setIsAccessibilityModalOpen(true)}
-                aria-label={t.accessibility}
+                className="game-topbar__icon game-topbar__icon--pause"
+                onClick={phase === "paused" ? resume : pause}
+                aria-label={phase === "paused" ? "Continuar jogo" : "Pausar jogo"}
               >
-                <img className="game-topbar__icon-image" src={accessibilityIcon} alt="" aria-hidden="true" />
+                <img
+                  className="game-topbar__icon-image game-topbar__icon-image--play-pause"
+                  src={phase === "paused" ? playButtonIcon : pauseButtonIcon}
+                  alt=""
+                  aria-hidden="true"
+                />
               </button>
               <button className="game-topbar__icon" onClick={enterFullscreen} aria-label={t.fullscreen}>
                 <img
@@ -186,10 +169,8 @@ const Interface = () => {
               </button>
             </div>
           </div>
-          <div ref={time} className="time">
-            0.00
-          </div>
           <div className="lives-hud" aria-label={`${lives} vidas restantes`}>
+            <span className="lives-hud__label">VIDAS</span>
             {[0, 1, 2].map((index) => (
               <span key={index} className={index < lives ? "lives-hud__heart" : "lives-hud__heart lives-hud__heart--empty"}>
                 ♥
@@ -201,32 +182,9 @@ const Interface = () => {
 
       {phase === "home" && (
         <div className="home-screen">
-          <img className="home-screen__logo--corner" src="/paredis.png" alt={t.logoAlt} />
-          <button className="home-screen__fullscreen-icon" onClick={enterFullscreen} aria-label={t.fullscreen}>
-            <img src={fullscreenIcon} alt="" aria-hidden="true" />
+          <button className="home-screen__quick-play home-screen__quick-play--home" onClick={launch}>
+            {t.play}
           </button>
-
-          <div className="home-screen__content">
-            <div className="home-screen__panel">
-              <p className="home-screen__eyebrow">{t.eyebrow}</p>
-              <h1>{t.title}</h1>
-              <p className="home-screen__description">{t.description}</p>
-
-              <div className="home-screen__actions">
-                <button className="home-screen__button home-screen__button--play" onClick={launch}>
-                  {t.play}
-                </button>
-                <button
-                  className="home-screen__button home-screen__button--accessibility"
-                  onClick={() => setIsAccessibilityModalOpen(true)}
-                >
-                  {t.accessibility}
-                </button>
-              </div>
-
-              <div className="home-screen__hint">{t.hint}</div>
-            </div>
-          </div>
         </div>
       )}
 
@@ -402,16 +360,37 @@ const Interface = () => {
         </div>
       )}
 
-      {phase === "ended" && !defeated && (
-        <div className="restart" onClick={restartRun}>
-          {t.restart}
+      {phase === "paused" && (
+        <div className="pause-overlay">
+          <div className="pause-card">
+            <p>PAUSA</p>
+            <button className="defeat-card__restart" onClick={resume}>Continuar</button>
+          </div>
         </div>
       )}
 
-      {phase !== "home" && (
+      {phase === "ended" && !defeated && (
+        <div className="defeat-overlay victory-overlay">
+          <div className="defeat-card victory-card">
+            <p className="defeat-card__eyebrow">Missao concluida</p>
+            <h2>Parabens!</h2>
+            <p>Voce chegou ao fim da floresta!</p>
+            <button className="defeat-card__restart" onClick={restartRun}>Jogar novamente</button>
+          </div>
+        </div>
+      )}
+
+      {phase !== "home" && phase !== "ended" && phase !== "paused" && (
         <div className="controls">
-          <div className="key-wrapper">
+          <div className="controls__jump">
             <div className="raw">
+              <div className={`key ${jump ? "active" : ""} large`} onPointerDown={() => triggerGameKey(" ", "Space")}>
+                PULAR
+              </div>
+            </div>
+          </div>
+          <div className="controls__directions">
+            <div className="raw controls__vertical">
               <div className={`key ${forward ? "active" : ""}`} onPointerDown={() => triggerGameKey("ArrowUp")}>
                 {t.keyUp}
               </div>
@@ -420,19 +399,15 @@ const Interface = () => {
               <div className={`key ${leftward ? "active" : ""}`} onPointerDown={() => triggerGameKey("ArrowLeft")}>
                 {t.keyLeft}
               </div>
-              <div className={`key ${backward ? "active" : ""}`} onPointerDown={() => triggerGameKey("ArrowDown")}>
+              <div className={`key controls__vertical ${backward ? "active" : ""}`} onPointerDown={() => triggerGameKey("ArrowDown")}>
                 {t.keyDown}
               </div>
               <div className={`key ${rightward ? "active" : ""}`} onPointerDown={() => triggerGameKey("ArrowRight")}>
                 {t.keyRight}
               </div>
             </div>
-            <div className="raw">
-              <div className={`key ${jump ? "active" : ""} large`} onPointerDown={() => triggerGameKey(" ", "Space")}>
-                {t.keySpace}
-              </div>
-            </div>
           </div>
+
         </div>
       )}
     </div>
