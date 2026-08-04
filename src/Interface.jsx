@@ -125,6 +125,10 @@ const Interface = () => {
     window.dispatchEvent(new KeyboardEvent("keyup", { key, code, bubbles: true }));
   };
 
+  const triggerTouchControl = (action) => {
+    window.dispatchEvent(new CustomEvent("runner-touch-control", { detail: action }));
+  };
+
   const interfaceClassName = [
     "interface",
     accessibilitySettings.highContrast ? "interface--contrast" : "",
@@ -384,25 +388,25 @@ const Interface = () => {
         <div className="controls">
           <div className="controls__jump">
             <div className="raw">
-              <div className={`key ${jump ? "active" : ""} large`} onPointerDown={() => triggerGameKey(" ", "Space")}>
+              <div className={`key ${jump ? "active" : ""} large`} onPointerDown={(event) => { event.preventDefault(); triggerTouchControl("jump"); }}>
                 PULAR
               </div>
             </div>
           </div>
           <div className="controls__directions">
             <div className="raw controls__vertical">
-              <div className={`key ${forward ? "active" : ""}`} onPointerDown={() => triggerGameKey("ArrowUp")}>
+              <div className={`key ${forward ? "active" : ""}`} onPointerDown={(event) => { event.preventDefault(); triggerTouchControl("forward"); }}>
                 {t.keyUp}
               </div>
             </div>
             <div className="raw">
-              <div className={`key ${leftward ? "active" : ""}`} onPointerDown={() => triggerGameKey("ArrowLeft")}>
+              <div className={`key ${leftward ? "active" : ""}`} onPointerDown={(event) => { event.preventDefault(); triggerTouchControl("left"); }}>
                 {t.keyLeft}
               </div>
-              <div className={`key controls__vertical ${backward ? "active" : ""}`} onPointerDown={() => triggerGameKey("ArrowDown")}>
+              <div className={`key controls__vertical ${backward ? "active" : ""}`} onPointerDown={(event) => { event.preventDefault(); triggerTouchControl("backward"); }}>
                 {t.keyDown}
               </div>
-              <div className={`key ${rightward ? "active" : ""}`} onPointerDown={() => triggerGameKey("ArrowRight")}>
+              <div className={`key ${rightward ? "active" : ""}`} onPointerDown={(event) => { event.preventDefault(); triggerTouchControl("right"); }}>
                 {t.keyRight}
               </div>
             </div>

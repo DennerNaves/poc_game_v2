@@ -170,6 +170,13 @@ const Player = () => {
     const unsubscribeLeft = subscribeKeys((state) => state.leftward, (value) => value && moveLane(-1));
     const unsubscribeRight = subscribeKeys((state) => state.rightward, (value) => value && moveLane(1));
     const unsubscribeAny = subscribeKeys(() => start());
+    const handleTouchControl = (event: Event) => {
+      const action = (event as CustomEvent<string>).detail;
+      if (action === "jump") jump();
+      if (action === "left") moveLane(-1);
+      if (action === "right") moveLane(1);
+    };
+    window.addEventListener("runner-touch-control", handleTouchControl);
 
     return () => {
       unsubscribeReset();
@@ -179,6 +186,7 @@ const Player = () => {
       unsubscribeLeft();
       unsubscribeRight();
       unsubscribeAny();
+      window.removeEventListener("runner-touch-control", handleTouchControl);
       if (slideTimeout.current) clearTimeout(slideTimeout.current);
       if (invulnerabilityTimeout.current) clearTimeout(invulnerabilityTimeout.current);
     };
